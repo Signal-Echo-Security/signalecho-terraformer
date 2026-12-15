@@ -4,11 +4,9 @@ Terraform infrastructure and cloud environment configuration for Signal Echo. Th
 
 ## Infrastructure scope
 
-DigitalOcean Kubernetes is the first deployment target under evaluation. Provider-specific modules will hold cloud resources. Workload deployment contracts should remain portable across Kubernetes providers so Storm Harbor can exercise recovery in a second cloud.
+The [synthetic lab](./lab/README.md) defines independent Terraform roots for single-node DigitalOcean Kubernetes, an AWS DynamoDB public alert projection, Azure Container Apps and Cosmos DB, and Cloudflare authoritative DNS. Signal Echo Docker Hub images are public and deployed by digest.
 
-Keep environment state isolated and encrypted. Design database backups and restore access to survive the loss of the primary cluster and to support a recovery exercise using synthetic data.
-
-The repository currently contains governance documentation. Terraform roots, the state backend, and the execution environment will be introduced with the first infrastructure delivery.
+The [recovery runbook](./lab/RECOVERY.md) covers PostgreSQL restoration, the same HTTPS URL across origins, Cloudflare DNS record recovery and the evidence to publish to Storm Harbor. The new cloud accounts, encrypted state bucket, application deployments and live exercise still need to be established.
 
 ## Change workflow
 

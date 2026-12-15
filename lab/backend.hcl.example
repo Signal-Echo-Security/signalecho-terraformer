@@ -1,0 +1,4 @@
+# Save a private copy outside the checkout. Use the same bucket for these lab roots.
+bucket              = "replace-with-the-signal-echo-state-bucket"
+region              = "eu-central-1"
+allowed_account_ids = ["000000000000"] # Replace with the dedicated account ID.
