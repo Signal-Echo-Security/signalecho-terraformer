@@ -14,6 +14,17 @@ Use the [Storm Harbor recovery plan](https://github.com/Storm-Harbor/storm-harbo
 3. Keep Cloudflare authoritative DNS-only. Configure `lab.signalecho.io` to point to the Azure Container Apps ingress and `recovery.signalecho.io` to point to the A record at `origin-doks.signalecho.io`. Use a 300-second TTL for these records. Export the zone in BIND format to versioned, encrypted storage outside Cloudflare and DigitalOcean. Import any matching live records into Terraform state after review. [Cloudflare export](https://developers.cloudflare.com/dns/manage-dns-records/how-to/import-and-export/).
 4. Prepare Azure using the same digest, Cloudflare DNS verification and an SNI certificate for `lab.signalecho.io`. Test Azure domain validation and TLS before the exercise. If binding must occur during the exercise, include the time in the result. [Azure custom domains and certificates](https://learn.microsoft.com/azure/container-apps/custom-domains-certificates).
 
+## Local prerequisite check
+
+The local [PostgreSQL restore check](./verify-postgres-restore.sh) uses disposable, unnetworked containers, synthetic records, an encrypted dump and fresh target volumes. It verifies the backup checksum, a confirmed record, the derived warning, a duplicate retry and the exclusion of a write committed after the backup. It exercises only the database boundary. The deployed API adapter, cloud identities, DNS, TLS and provider recovery still need their own live checks.
+
+```bash
+docker pull docker.io/library/postgres@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+bash lab/verify-postgres-restore.sh
+```
+
+Run from the Terraformer root with Docker, age, age-keygen and shasum installed. The script uses the pinned image already in the local Docker cache and removes the containers, archive and exercise key after the run. [PostgreSQL backup and restore](https://www.postgresql.org/docs/17/backup-dump.html).
+
 ## Exercise 1 — Temporary DigitalOcean outage
 
 1. Start the clock when the DigitalOcean source becomes unavailable. Verify that only the standby can accept writes. Keep the source resources available for handback once the outage ends.
