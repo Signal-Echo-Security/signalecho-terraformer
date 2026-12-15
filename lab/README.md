@@ -7,6 +7,8 @@
 | [azure](./azure) | Cosmos DB projection and optional Container Apps recovery service | One free-tier Cosmos account and 400 RU/s shared throughput. Optional Consumption app with 0–1 replicas and no Log Analytics workspace. |
 | [cloudflare](./cloudflare) | DNS-only records for `lab.signalecho.io` on Azure and `recovery.signalecho.io` on the DigitalOcean recovery origin | Cloudflare DNS Free. Treat domain registration or renewal as separate from the DNS service. |
 
+The public production site uses `signalecho.io`. The lab DNS root manages the two exercise hostnames, their origin and verification records. The production apex requires a separately reviewed deployment.
+
 Use synthetic fixtures. A lab PostgreSQL workload can use node-local storage after resource checks; node loss is expected to require restoration. The application/database workload and backup jobs are separate deliveries. Restore into an independent Neon Free project in AWS Frankfurt for the first DigitalOcean outage exercise if the supported PostgreSQL version, compute and storage quotas fit. The NoSQL alert projection is reconstructible from PostgreSQL. Azure and AWS provider quotas, network/egress and temporary signup terms still apply.
 
 ## Accounts and remote state
