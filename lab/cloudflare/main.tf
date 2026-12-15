@@ -28,21 +28,10 @@ variable "doks_ipv4" {
   }
 }
 
-variable "active_origin" {
-  type        = string
-  default     = "digitalocean"
-  description = "Selected destination for the lab CNAME."
-
-  validation {
-    condition     = contains(["digitalocean", "azure"], var.active_origin)
-    error_message = "Select digitalocean or azure."
-  }
-}
-
 variable "azure_fqdn" {
   type        = string
   default     = null
-  description = "Azure Container Apps HTTPS ingress hostname verified before failover."
+  description = "Azure Container Apps ingress FQDN for lab.signalecho.io. Leave unset until Azure is ready for domain binding."
 
   validation {
     condition     = var.azure_fqdn == null || can(regex("^([a-z0-9][a-z0-9-]*\\.)+azurecontainerapps\\.io$", var.azure_fqdn))
@@ -75,9 +64,10 @@ data "cloudflare_zone" "lab" {
 }
 
 locals {
-  hostname    = "lab.signalecho.io"
-  doks_origin = "origin-doks.signalecho.io"
-  ttl         = 300
+  lab_hostname      = "lab.signalecho.io"
+  recovery_hostname = "recovery.signalecho.io"
+  doks_origin       = "origin-doks.signalecho.io"
+  ttl               = 300
 }
 
 resource "cloudflare_dns_record" "doks" {
@@ -90,26 +80,37 @@ resource "cloudflare_dns_record" "doks" {
 }
 
 resource "cloudflare_dns_record" "lab" {
+  count = var.azure_fqdn == null ? 0 : 1
+
   zone_id = data.cloudflare_zone.lab.zone_id
-  name    = local.hostname
+  name    = local.lab_hostname
   type    = "CNAME"
-  content = var.active_origin == "digitalocean" ? cloudflare_dns_record.doks.name : var.azure_fqdn
+  content = var.azure_fqdn
   proxied = false
   ttl     = local.ttl
 
   lifecycle {
     precondition {
-      condition     = var.active_origin == "digitalocean" || (var.azure_fqdn != null && var.azure_domain_verification != null)
-      error_message = "Prepare the Azure destination and its domain verification record before failover."
+      condition     = var.azure_domain_verification != null
+      error_message = "Supply the Azure custom domain verification ID before adding the lab CNAME."
     }
   }
+}
+
+resource "cloudflare_dns_record" "recovery" {
+  zone_id = data.cloudflare_zone.lab.zone_id
+  name    = local.recovery_hostname
+  type    = "CNAME"
+  content = cloudflare_dns_record.doks.name
+  proxied = false
+  ttl     = local.ttl
 }
 
 resource "cloudflare_dns_record" "azure_verification" {
   count = var.azure_domain_verification == null ? 0 : 1
 
   zone_id = data.cloudflare_zone.lab.zone_id
-  name    = "asuid.${local.hostname}"
+  name    = "asuid.${local.lab_hostname}"
   type    = "TXT"
   content = "\"${var.azure_domain_verification}\""
   ttl     = local.ttl

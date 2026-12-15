@@ -5,7 +5,7 @@
 | [digitalocean](./digitalocean) | DOKS standard control plane and one Basic worker | One `s-1vcpu-2gb` worker, listed at US$12/month before taxes and provider usage. No autoscaling, surge nodes, managed load balancer or paid volumes in this root. |
 | [aws](./aws) | DynamoDB projection in Frankfurt | Standard provisioned table with 1 RCU and 1 WCU. Check aggregate eligible account usage. |
 | [azure](./azure) | Cosmos DB projection and optional Container Apps recovery service | One free-tier Cosmos account and 400 RU/s shared throughput. Optional Consumption app with 0–1 replicas and no Log Analytics workspace. |
-| [cloudflare](./cloudflare) | DNS-only records for the lab hostname and its origins | Cloudflare DNS Free. Treat domain registration or renewal as separate from the DNS service. |
+| [cloudflare](./cloudflare) | DNS-only records for `lab.signalecho.io` on Azure and `recovery.signalecho.io` on the DigitalOcean recovery origin | Cloudflare DNS Free. Treat domain registration or renewal as separate from the DNS service. |
 
 Use synthetic fixtures. A lab PostgreSQL workload can use node-local storage after resource checks; node loss is expected to require restoration. The application/database workload and backup jobs are separate deliveries. Restore into an independent Neon Free project in AWS Frankfurt for the first DigitalOcean outage exercise if the supported PostgreSQL version, compute and storage quotas fit. The NoSQL alert projection is reconstructible from PostgreSQL. Azure and AWS provider quotas, network/egress and temporary signup terms still apply.
 

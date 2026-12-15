@@ -6,7 +6,7 @@ Terraform infrastructure and cloud environment configuration for Signal Echo. Th
 
 The [synthetic lab](./lab/README.md) defines independent Terraform roots for single-node DigitalOcean Kubernetes, an AWS DynamoDB public alert projection, Azure Container Apps and Cosmos DB, and Cloudflare authoritative DNS. Signal Echo Docker Hub images are public and deployed by digest.
 
-The [recovery runbook](./lab/RECOVERY.md) covers PostgreSQL restoration, the same HTTPS URL across origins, Cloudflare DNS record recovery and the evidence to publish to Storm Harbor. The new cloud accounts, encrypted state bucket, application deployments and live exercise still need to be established.
+The [recovery runbook](./lab/RECOVERY.md) covers temporary operation in Azure at `lab.signalecho.io` and full DigitalOcean rebuild at `recovery.signalecho.io`. It includes PostgreSQL restoration, Cloudflare record recovery and the evidence for Storm Harbor. The cloud accounts, encrypted state bucket, application deployments and live exercises still need to be established.
 
 ## Change workflow
 
