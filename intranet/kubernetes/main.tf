@@ -167,12 +167,20 @@ resource "kubernetes_deployment_v1" "web" {
             }
           }
 
+          startup_probe {
+            http_get {
+              path = "/healthz"
+              port = "http"
+            }
+            period_seconds    = 5
+            failure_threshold = 24
+          }
+
           liveness_probe {
             http_get {
               path = "/healthz"
               port = "http"
             }
-            initial_delay_seconds = 5
           }
 
           readiness_probe {

@@ -36,6 +36,14 @@ run "closed_to_clients_by_default" {
     )
     error_message = "The image and migration must target ARM64, and the migration must complete first."
   }
+
+  assert {
+    condition = (
+      kubernetes_deployment_v1.web.spec[0].template[0].spec[0].container[0].startup_probe[0].http_get[0].path == "/healthz" &&
+      kubernetes_deployment_v1.web.spec[0].template[0].spec[0].container[0].readiness_probe[0].http_get[0].path == "/readyz"
+    )
+    error_message = "Keep startup separate from database readiness."
+  }
 }
 
 run "allow_only_the_selected_gateway" {
