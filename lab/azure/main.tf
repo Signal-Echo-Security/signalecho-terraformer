@@ -10,17 +10,7 @@ variable "azure_tenant_id" {
 
 variable "region" {
   type        = string
-  description = "Azure region confirmed to support Container Apps and Cosmos DB."
-}
-
-variable "cosmos_account_name" {
-  type        = string
-  description = "Globally unique Signal Echo name for its Cosmos DB account."
-
-  validation {
-    condition     = can(regex("^signal-echo-[a-z0-9-]{1,32}[a-z0-9]$", var.cosmos_account_name))
-    error_message = "Use an available lowercase account name starting with signal-echo-."
-  }
+  description = "Azure region confirmed to support Container Apps."
 }
 
 variable "docker_hub_namespace" {
@@ -66,39 +56,28 @@ resource "azurerm_resource_group" "lab" {
   tags     = local.tags
 }
 
-resource "azurerm_cosmosdb_account" "lab" {
-  name                         = var.cosmos_account_name
-  location                     = azurerm_resource_group.lab.location
-  resource_group_name          = azurerm_resource_group.lab.name
-  offer_type                   = "Standard"
-  kind                         = "GlobalDocumentDB"
-  free_tier_enabled            = true
-  local_authentication_enabled = false
-  tags                         = local.tags
+removed {
+  from = azurerm_cosmosdb_account.lab
 
-  consistency_policy {
-    consistency_level = "Session"
-  }
-
-  geo_location {
-    location          = var.region
-    failover_priority = 0
+  lifecycle {
+    destroy = false
   }
 }
 
-resource "azurerm_cosmosdb_sql_database" "lab" {
-  name                = "signal-echo-lab"
-  resource_group_name = azurerm_resource_group.lab.name
-  account_name        = azurerm_cosmosdb_account.lab.name
-  throughput          = 400
+removed {
+  from = azurerm_cosmosdb_sql_database.lab
+
+  lifecycle {
+    destroy = false
+  }
 }
 
-resource "azurerm_cosmosdb_sql_container" "alerts" {
-  name                = "alerts"
-  resource_group_name = azurerm_resource_group.lab.name
-  account_name        = azurerm_cosmosdb_account.lab.name
-  database_name       = azurerm_cosmosdb_sql_database.lab.name
-  partition_key_paths = ["/kind"]
+removed {
+  from = azurerm_cosmosdb_sql_container.alerts
+
+  lifecycle {
+    destroy = false
+  }
 }
 
 resource "azurerm_container_app_environment" "lab" {
