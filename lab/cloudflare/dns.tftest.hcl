@@ -94,3 +94,22 @@ run "reject_zone_in_other_account" {
 
   expect_failures = [data.cloudflare_zone.lab]
 }
+
+run "gcp_domain_gets_a_dedicated_dns_only_record" {
+  command = plan
+
+  variables {
+    gcp_dns_records = [{ type = "CNAME", content = "ghs.googlehosted.com." }]
+  }
+
+  assert {
+    condition = (
+      length(cloudflare_dns_record.lab) == 0 &&
+      cloudflare_dns_record.recovery.name == "recovery.signalecho.io" &&
+      one(values(cloudflare_dns_record.gcp_lab)).name == "lab-gcp.signalecho.io" &&
+      one(values(cloudflare_dns_record.gcp_lab)).content == "ghs.googlehosted.com" &&
+      !one(values(cloudflare_dns_record.gcp_lab)).proxied
+    )
+    error_message = "Adding the GCP lab DNS must preserve the separate Azure and DigitalOcean records."
+  }
+}

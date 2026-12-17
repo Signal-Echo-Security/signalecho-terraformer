@@ -4,19 +4,17 @@ variables {
   azure_subscription_id = "00000000-0000-0000-0000-000000000001"
   azure_tenant_id       = "00000000-0000-0000-0000-000000000002"
   region                = "westeurope"
-  cosmos_account_name   = "signal-echo-test"
 }
 
-run "cosmos_without_recovery_image" {
+run "skip_recovery_runtime_without_image" {
   command = plan
 
   assert {
     condition = (
       length(azurerm_container_app.recovery) == 0 &&
-      azurerm_cosmosdb_account.lab.free_tier_enabled &&
-      azurerm_cosmosdb_sql_database.lab.throughput == 400
+      length(azurerm_container_app_environment.lab) == 0
     )
-    error_message = "Cosmos must use free-tier capacity and the app must wait for an image."
+    error_message = "The Azure recovery app and its environment require an image."
   }
 }
 

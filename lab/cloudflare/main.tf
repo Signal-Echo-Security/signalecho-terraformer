@@ -50,6 +50,22 @@ variable "azure_domain_verification" {
   }
 }
 
+variable "gcp_dns_records" {
+  type        = set(object({ type = string, content = string }))
+  default     = []
+  description = "Cloud Run domain mapping records for lab-gcp.signalecho.io, populated after domain ownership verification."
+
+  validation {
+    condition = alltrue([
+      for record in var.gcp_dns_records :
+      (record.type == "A" && can(cidrnetmask("${record.content}/32"))) ||
+      (record.type == "AAAA" && strcontains(record.content, ":") && can(cidrhost("${record.content}/128", 0))) ||
+      (record.type == "CNAME" && can(regex("^ghs\\.googlehosted\\.com\\.?$", record.content)) && length(var.gcp_dns_records) == 1)
+    ])
+    error_message = "Supply the Cloud Run A/AAAA records or its single ghs.googlehosted.com CNAME."
+  }
+}
+
 provider "cloudflare" {}
 
 data "cloudflare_zone" "lab" {
@@ -113,5 +129,16 @@ resource "cloudflare_dns_record" "azure_verification" {
   name    = "asuid.${local.lab_hostname}"
   type    = "TXT"
   content = "\"${var.azure_domain_verification}\""
+  ttl     = local.ttl
+}
+
+resource "cloudflare_dns_record" "gcp_lab" {
+  for_each = { for record in var.gcp_dns_records : "${record.type}:${record.content}" => record }
+
+  zone_id = data.cloudflare_zone.lab.zone_id
+  name    = "lab-gcp.signalecho.io"
+  type    = each.value.type
+  content = each.value.type == "CNAME" ? trimsuffix(each.value.content, ".") : each.value.content
+  proxied = false
   ttl     = local.ttl
 }
