@@ -167,6 +167,11 @@ resource "kubernetes_deployment_v1" "web" {
             }
           }
 
+          env {
+            name  = "SIGNAL_ECHO_ALERTS_MONGODB_DATABASE"
+            value = "signalecho_dev"
+          }
+
           startup_probe {
             http_get {
               path = "/healthz"

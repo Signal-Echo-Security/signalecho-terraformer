@@ -44,6 +44,14 @@ run "closed_to_clients_by_default" {
     )
     error_message = "Keep startup separate from database readiness."
   }
+
+  assert {
+    condition = one([
+      for setting in kubernetes_deployment_v1.web.spec[0].template[0].spec[0].container[0].env : setting.value
+      if setting.name == "SIGNAL_ECHO_ALERTS_MONGODB_DATABASE"
+    ]) == "signalecho_dev"
+    error_message = "The intranet workload must use its own MongoDB logical database."
+  }
 }
 
 run "allow_only_the_selected_gateway" {
