@@ -13,3 +13,7 @@ The [recovery runbook](./lab/RECOVERY.md) covers temporary operation in Azure at
 Use an issue branch based on `master`, and open its pull request directly against `master`. Record formatting, initialization, validation, and plan evidence for the affected Terraform roots. A maintainer reviews and merges the pull request manually. Applying reviewed infrastructure changes requires explicit approval in the chosen execution environment.
 
 See [AGENTS.md](./AGENTS.md) for repository rules.
+
+## License
+
+Signal Echo source code is licensed under [Apache-2.0](./LICENSE). Third-party components and assets retain their applicable terms.
