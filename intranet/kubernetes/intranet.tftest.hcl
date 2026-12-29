@@ -3,11 +3,19 @@ mock_provider "kubernetes" {}
 variables {
   kubeconfig_path    = "/tmp/synthetic-kubeconfig"
   kubeconfig_context = "synthetic-intranet"
-  image              = "docker.io/example/signal-echo@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  image              = "docker.io/ferreiraad/signal-echo@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 }
 
 run "closed_to_clients_by_default" {
   command = plan
+
+  assert {
+    condition = (
+      one(kubernetes_job_v1.migrate.spec[0].template[0].spec[0].container).image == var.image &&
+      one(kubernetes_deployment_v1.web.spec[0].template[0].spec[0].container).image == var.image
+    )
+    error_message = "The migration and web workloads must both run the approved image by digest."
+  }
 
   assert {
     condition     = kubernetes_service_v1.web.spec[0].type == "ClusterIP" && length(kubernetes_network_policy_v1.workloads["web"].spec[0].ingress) == 0
@@ -15,17 +23,31 @@ run "closed_to_clients_by_default" {
   }
 
   assert {
-    condition = toset(flatten([
-      for rule in kubernetes_network_policy_v1.workloads["web"].spec[0].egress : [for port in rule.ports : port.port]
-    ])) == toset(["53", "5432", "27017"])
-    error_message = "The API may reach only DNS, PostgreSQL and MongoDB service ports."
+    condition = (
+      toset(kubernetes_network_policy_v1.default_deny.spec[0].policy_types) == toset(["Ingress", "Egress"]) &&
+      try(length(one(kubernetes_network_policy_v1.default_deny.spec[0].pod_selector).match_labels), 0) == 0 &&
+      length(one(kubernetes_network_policy_v1.default_deny.spec[0].pod_selector).match_expressions) == 0 &&
+      length(kubernetes_network_policy_v1.default_deny.spec[0].ingress) == 0 &&
+      length(kubernetes_network_policy_v1.default_deny.spec[0].egress) == 0 &&
+      toset(keys(kubernetes_network_policy_v1.workloads)) == toset(["web", "migration"])
+    )
+    error_message = "Keep the default deny policy and the two workload-specific policies."
   }
 
   assert {
-    condition = toset(flatten([
-      for rule in kubernetes_network_policy_v1.workloads["migration"].spec[0].egress : [for port in rule.ports : port.port]
-    ])) == toset(["53", "5432"])
-    error_message = "Migrations may reach only DNS and PostgreSQL."
+    condition = alltrue([
+      for workload, policy in kubernetes_network_policy_v1.workloads : toset([
+        for rule in policy.spec[0].egress : join("/", [
+          one(rule.to).namespace_selector[0].match_labels["kubernetes.io/metadata.name"],
+          one([for key, value in one(rule.to).pod_selector[0].match_labels : "${key}=${value}"]),
+          join(",", sort([for port in rule.ports : "${port.protocol}:${port.port}"]))
+        ])
+        ]) == toset(concat(
+        ["kube-system/k8s-app=kube-dns/TCP:53,UDP:53", "ix-infra/app=postgresdb/TCP:5432"],
+        workload == "web" ? ["ix-infra/app=mongodb/TCP:27017"] : []
+      ))
+    ])
+    error_message = "Both workloads need CoreDNS and ix-infra PostgreSQL. Only the application may also reach ix-infra MongoDB."
   }
 
   assert {
@@ -68,9 +90,45 @@ run "allow_only_the_selected_gateway" {
     condition = (
       one(one(kubernetes_network_policy_v1.workloads["web"].spec[0].ingress).from).namespace_selector[0].match_labels["kubernetes.io/metadata.name"] == "test-gateway" &&
       one(one(kubernetes_network_policy_v1.workloads["web"].spec[0].ingress).from).pod_selector[0].match_labels["app"] == "synthetic-private-proxy" &&
+      one(one(kubernetes_network_policy_v1.workloads["web"].spec[0].ingress).ports).port == "8080" &&
+      one(one(kubernetes_network_policy_v1.workloads["web"].spec[0].ingress).ports).protocol == "TCP" &&
       length(kubernetes_network_policy_v1.workloads["migration"].spec[0].ingress) == 0
     )
     error_message = "Only the selected gateway pods in their namespace may reach the web workload."
+  }
+}
+
+run "isolate_database_credentials" {
+  command = plan
+
+  assert {
+    condition = (
+      !kubernetes_job_v1.migrate.spec[0].template[0].spec[0].automount_service_account_token &&
+      !kubernetes_deployment_v1.web.spec[0].template[0].spec[0].automount_service_account_token
+    )
+    error_message = "Neither workload needs a Kubernetes API token."
+  }
+
+  assert {
+    condition = {
+      for env in one(kubernetes_job_v1.migrate.spec[0].template[0].spec[0].container).env :
+      env.name => [env.value_from[0].secret_key_ref[0].name, env.value_from[0].secret_key_ref[0].key]
+      } == {
+      SIGNAL_ECHO_MIGRATION_DATABASE_URL = ["signal-echo-migration", "postgres-url"]
+    }
+    error_message = "The migration Job must reference only the migration login."
+  }
+
+  assert {
+    condition = {
+      for env in one(kubernetes_deployment_v1.web.spec[0].template[0].spec[0].container).env :
+      env.name => [env.value_from[0].secret_key_ref[0].name, env.value_from[0].secret_key_ref[0].key]
+      if length(env.value_from) > 0
+      } == {
+      SIGNAL_ECHO_COMMUNITY_DATABASE_URL = ["signal-echo-runtime", "postgres-url"]
+      SIGNAL_ECHO_ALERTS_MONGODB_URI     = ["signal-echo-runtime", "mongodb-uri"]
+    }
+    error_message = "The API must use the runtime credentials for the existing databases."
   }
 }
 
@@ -85,4 +143,54 @@ run "reject_a_namespace_wide_gateway" {
   }
 
   expect_failures = [var.intranet_gateway]
+}
+
+run "reject_another_registry" {
+  command = plan
+
+  variables {
+    image = "registry.example/ferreiraad/signal-echo@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  }
+
+  expect_failures = [var.image]
+}
+
+run "reject_another_owner" {
+  command = plan
+
+  variables {
+    image = "docker.io/example/signal-echo@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  }
+
+  expect_failures = [var.image]
+}
+
+run "reject_another_repository" {
+  command = plan
+
+  variables {
+    image = "docker.io/ferreiraad/other@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  }
+
+  expect_failures = [var.image]
+}
+
+run "reject_a_tag" {
+  command = plan
+
+  variables {
+    image = "docker.io/ferreiraad/signal-echo:latest"
+  }
+
+  expect_failures = [var.image]
+}
+
+run "reject_an_incomplete_digest" {
+  command = plan
+
+  variables {
+    image = "docker.io/ferreiraad/signal-echo@sha256:0123456789abcdef"
+  }
+
+  expect_failures = [var.image]
 }
