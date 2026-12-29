@@ -4,6 +4,8 @@ This root deploys the site and same-origin API on port `8080`, using an ARM64 im
 
 ## Configure the application
 
+Set `image` to `docker.io/ferreiraad/signal-echo@sha256:<digest>` using the 64 lowercase hexadecimal digits of the published multi-platform index. The migration Job and the site use the same reference. A local image ID, a locally exported index digest or a platform-specific digest can have the same shape. Verify the digest against the approved [runtime release](https://github.com/Signal-Echo-Security/hub-signalecho/issues/13) and confirm anonymous pulls for both Linux architectures before applying a plan. Terraform checks the repository and reference format only.
+
 1. Verify the approved kubeconfig context, the cluster's network policy enforcement and the ARM64 image manifest. Use an image that contains the PostgreSQL community workflow and the MongoDB projection adapter. Record the image digest and the source revisions used to build it.
 2. Coordinate [database provisioning](#prepare-the-existing-databases) with the `ix-infra` owner. Use `postgresdb` on port `5432` and `mongodb` on port `27017` through their internal services. The workload image must support `SIGNAL_ECHO_ALERTS_MONGODB_DATABASE`.
 3. Use a reviewed, independent state configuration. The [backend example](../../lab/backend.hcl.example) shows the required bucket settings. Set `kubeconfig_path`, `kubeconfig_context` and the immutable `image` input locally. Bootstrap the namespace from a reviewed plan targeting `kubernetes_namespace_v1.dev` so the approved secret delivery process can populate it before the complete deployment.

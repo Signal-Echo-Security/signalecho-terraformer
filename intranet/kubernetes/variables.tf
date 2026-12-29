@@ -16,13 +16,13 @@ variable "kubeconfig_context" {
 }
 
 variable "image" {
-  description = "Approved Signal Echo application image pinned to a digest that supports linux/arm64."
+  description = "Published Signal Echo Docker Hub index digest with a verified linux/arm64 manifest."
   type        = string
   nullable    = false
 
   validation {
-    condition     = can(regex("^[^[:space:]@]+@sha256:[a-f0-9]{64}$", var.image))
-    error_message = "Use an image reference pinned to a sha256 registry digest."
+    condition     = can(regex("^docker\\.io/ferreiraad/signal-echo@sha256:[a-f0-9]{64}$", var.image))
+    error_message = "Use docker.io/ferreiraad/signal-echo@sha256:<64 lowercase hexadecimal digits>."
   }
 }
 
