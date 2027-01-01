@@ -5,7 +5,7 @@ provider "google" {
 
 locals {
   use_cloud_sql  = var.provision_cloud_sql || var.existing_cloud_sql_connection_name != null
-  deploy_runtime = var.recovery_image != null && local.use_cloud_sql
+  deploy_runtime = var.recovery_image != null && (local.use_cloud_sql || var.use_external_postgres)
   map_lab_domain = var.enable_lab_domain && var.public_lab && local.deploy_runtime && var.region == "europe-west1"
   connection_name = var.provision_cloud_sql ? (
     google_sql_database_instance.lab[0].connection_name
@@ -31,8 +31,23 @@ resource "terraform_data" "target" {
     }
 
     precondition {
-      condition     = var.recovery_image == null || local.use_cloud_sql
-      error_message = "Select a Cloud SQL PostgreSQL target before starting the complete GCP workload."
+      condition     = var.recovery_image == null || local.use_cloud_sql || var.use_external_postgres
+      error_message = "Select a PostgreSQL target before starting Cloud Run."
+    }
+
+    precondition {
+      condition     = !var.use_external_postgres || !local.use_cloud_sql
+      error_message = "External PostgreSQL and Cloud SQL are separate targets."
+    }
+
+    precondition {
+      condition     = !var.use_external_postgres || (!var.provision_atlas_egress && var.mongodb_uri_secret_version == null)
+      error_message = "The external PostgreSQL check excludes Atlas secrets and static egress."
+    }
+
+    precondition {
+      condition     = !var.use_external_postgres || (!var.public_lab && !var.enable_lab_domain)
+      error_message = "Keep the external PostgreSQL check private on its managed URL."
     }
 
     precondition {
@@ -79,7 +94,10 @@ resource "google_secret_manager_secret" "runtime" {
 }
 
 resource "google_secret_manager_secret_iam_member" "runtime" {
-  for_each = google_secret_manager_secret.runtime
+  for_each = {
+    for key, secret in google_secret_manager_secret.runtime : key => secret
+    if key == "postgres" || !var.use_external_postgres
+  }
 
   secret_id = each.value.id
   role      = "roles/secretmanager.secretAccessor"
@@ -189,9 +207,12 @@ resource "google_cloud_run_v2_service" "lab" {
         }
       }
 
-      volume_mounts {
-        name       = "cloudsql"
-        mount_path = "/cloudsql"
+      dynamic "volume_mounts" {
+        for_each = local.use_cloud_sql ? [1] : []
+        content {
+          name       = "cloudsql"
+          mount_path = "/cloudsql"
+        }
       }
 
       startup_probe {
@@ -205,10 +226,13 @@ resource "google_cloud_run_v2_service" "lab" {
       }
     }
 
-    volumes {
-      name = "cloudsql"
-      cloud_sql_instance {
-        instances = [local.connection_name]
+    dynamic "volumes" {
+      for_each = local.use_cloud_sql ? [1] : []
+      content {
+        name = "cloudsql"
+        cloud_sql_instance {
+          instances = [local.connection_name]
+        }
       }
     }
   }
