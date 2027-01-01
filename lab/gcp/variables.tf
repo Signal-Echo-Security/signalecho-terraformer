@@ -1,6 +1,6 @@
 variable "project_id" {
   type        = string
-  description = "Independent Signal Echo Security GCP project ID."
+  description = "New project reserved for Signal Echo under the iot.EraX Google Cloud account."
 
   validation {
     condition     = can(regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]$", var.project_id))
@@ -34,6 +34,13 @@ variable "recovery_image" {
     condition     = var.recovery_image == null || can(regex("^docker\\.io/[a-z0-9]+/[a-z0-9][a-z0-9._-]*@sha256:[0-9a-f]{64}$", var.recovery_image))
     error_message = "Use docker.io/<namespace>/<repository>@sha256:<digest>."
   }
+}
+
+variable "use_external_postgres" {
+  type        = bool
+  default     = false
+  nullable    = false
+  description = "Run a private synthetic check with a TLS PostgreSQL URL supplied through Secret Manager. Excludes Cloud SQL and static Atlas egress."
 }
 
 variable "provision_cloud_sql" {

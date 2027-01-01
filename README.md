@@ -25,7 +25,9 @@ All six workspaces belong to the existing `signal-echo` project in the `ioterax`
 
 Use local execution from an approved private runner for the intranet and remote execution for the five lab workspaces. The working directory for each workspace matches the root in the table. Keep automatic applies and organization-wide state sharing disabled.
 
-Signal Echo Security owns the cloud accounts and workload identities. Scope state access, variables and run permissions independently for each workspace. Check inherited variable sets and state sharing before the first run. Keep the production site outside these six workspaces.
+Use dedicated Signal Echo Security accounts for DigitalOcean, AWS and Azure when provisioned. For Google Cloud, use a new project under the existing iot.EraX account. Isolate workload identities, state access, variables and run permissions. Check inherited variable sets and state sharing before the first run. Keep the production site outside these six workspaces.
+
+All six workspaces track `master` in this repository. Scope changes to each root's working directory. Keep speculative plans on public pull requests and automatic apply disabled. Review the [lab cost checks](./lab/README.md#private-gcp-check) before enabling any cloud workload.
 
 ### Before connecting a root
 

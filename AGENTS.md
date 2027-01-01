@@ -3,7 +3,7 @@
 ## Ownership
 
 - This repository owns Terraform configuration for Signal Echo. Product design, application contracts, and integration decisions belong to [hub-signalecho](https://github.com/Signal-Echo-Security/hub-signalecho). Link changes across repositories through their owning issues.
-- Use the `ioterax-terraformer` workflow as a reference for infrastructure review and manual apply approval. Keep the Signal Echo environment, state, credentials, and permissions independent.
+- Use the `ioterax-terraformer` workflow as a reference for infrastructure review and manual apply approval. Keep the Signal Echo environment, state, credentials and permissions independent. Use the existing iot.EraX Google Cloud account with a new Signal Echo project and dedicated identities. Prefer eligible free tiers and review shared quotas and network costs before activation.
 
 ## GitHub workflow
 

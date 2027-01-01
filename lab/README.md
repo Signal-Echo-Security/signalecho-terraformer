@@ -4,7 +4,7 @@
 |---|---|---|
 | [digitalocean](./digitalocean) | DOKS standard control plane and one Basic worker | One `s-1vcpu-2gb` worker, listed at US$12/month before taxes and provider usage. No autoscaling, surge nodes, managed load balancer or paid volumes in this root. |
 | [azure](./azure) | Optional Container Apps recovery service | Consumption app with 0–1 replicas and no Log Analytics workspace. |
-| [gcp](./gcp) | Alternate full recovery target with Cloud Run, PostgreSQL and Secret Manager | Cloud Run scales from zero to one instance. Use an existing Cloud SQL instance or eligible trial. Regular Cloud SQL provisioning is an explicit opt-in. |
+| [gcp](./gcp) | Private Cloud Run check or full recovery destination | Cloud Run scales from zero to one instance. Test with external PostgreSQL first. Review Cloud SQL, static egress and reserved IP charges separately for the full exercise. |
 | [mongodb](./mongodb) | MongoDB Atlas Free for the rebuildable public alert projection | One AWS-backed Free cluster by default. Add separate Free projects on Azure or GCP to qualify provider portability. |
 | [cloudflare](./cloudflare) | DNS-only records for `lab.signalecho.io`, `recovery.signalecho.io` and optional `lab-gcp.signalecho.io` | Cloudflare DNS Free. Treat domain registration or renewal as separate from the DNS service. |
 
@@ -16,7 +16,7 @@ Use synthetic fixtures. A lab PostgreSQL workload can use node-local storage aft
 
 1. Establish a new [DigitalOcean team](https://docs.digitalocean.com/platform/teams/how-to/create/), [standalone AWS account](https://docs.aws.amazon.com/accounts/latest/reference/manage-acct-creating.html) and [Azure tenant and subscription](https://azure.microsoft.com/free/) for Signal Echo Security. Use independent administration, billing, MFA and recovery contacts. Transfer or register `signalecho.io` under the Signal Echo Security Cloudflare account. Verify resource eligibility, region, account limits and cost alerts before activation. Check that the planned exercise fits the provider offer windows and keep independently accessible encrypted backups.
 2. Follow the [workspace map and state checks](../README.md#terraform-workspaces) for each lab root. Verify access to the recovery workspaces from outside DigitalOcean. Exercise state locking and recovery in a disposable workspace before relying on them for a drill.
-3. Use a dedicated DigitalOcean token and verify its team in the DigitalOcean console before planning. For Azure, verify the authenticated subscription and tenant and register `Microsoft.App` with the account administrator. For Cloudflare use a token scoped to Zone Read and DNS Edit for `signalecho.io`. Provider credentials belong in the executing identity or secret store. Keep provider credentials, plan files and Kubernetes access material private. Cloud credentials for iot.EraX and other products are outside this lab.
+3. Use a dedicated DigitalOcean token and verify its team in the DigitalOcean console before planning. For Azure, verify the authenticated subscription and tenant and register `Microsoft.App` with the account administrator. For Cloudflare use a token scoped to Zone Read and DNS Edit for `signalecho.io`. For Google Cloud use the existing iot.EraX account and a new Signal Echo project. Scope the execution identity to that project. Keep credentials, plan files and Kubernetes access material private. Never reuse another product's workload credentials.
 4. Test with mock providers before connecting to HCP Terraform. Verify the execution identity and workspace for each live plan. Review the plan with the owner before applying.
 
 ## Public images
@@ -30,6 +30,16 @@ Use the dedicated Signal Echo Security Atlas organization ID and an Atlas servic
 Use TLS and a separate database identity for each target. Allowlist verified application egress addresses in the corresponding Atlas project. Verify connectivity from the deployed app. Each Free cluster is single-provider and Atlas allows one Free cluster per project. PostgreSQL backups supply the rebuild data. This configuration uses the Free storage and transfer limits.
 
 For any existing resources from the previous lab design, review their state first. The Azure root removes Cosmos DB resources from management with `destroy = false`. Any retirement requires a separate reviewed plan. If legacy DynamoDB state exists at `lab/aws/terraform.tfstate`, inspect it with the previous Terraform revision. Keep it separate from the Atlas workspace.
+
+## Private GCP check
+
+The `se-lab-gcp` workspace selects `lab/gcp`. The GCP project must have its own project ID, service accounts, IAM grants and secret versions. Verify ownership and billing before using it. Terraform accepts an existing project ID and does not create the project or link billing.
+
+1. Check remaining [Cloud Run allowances](https://cloud.google.com/run/pricing) across the billing account, [Secret Manager usage](https://cloud.google.com/secret-manager/pricing) and network transfer costs. A separate project does not create a new free allowance. Use mock plans while eligibility or spend is unresolved.
+2. Select `use_external_postgres = true` and leave `recovery_image` unset for the first reviewed plan. Prepare a dedicated TLS-enabled PostgreSQL database for synthetic fixtures, such as an eligible [Neon Free](https://neon.com/pricing) project. Use a separate migration role. Supply the runtime connection URL through the `signalecho-gcp-postgresql-url` secret in Secret Manager after bootstrap. Require certificate and hostname verification. Keep the URL out of Terraform variables, plans and logs.
+3. Set `postgres_secret_version` to the approved numeric version, `docker_hub_namespace` to `ferreiraad` and `recovery_image` to the verified digest reference. Review the plan and inherited invocation permissions before any apply. Confirm that anonymous access is denied. Use an authorized caller to check readiness and the synthetic submission flow over the managed URL.
+
+The check keeps Cloud Run authenticated, scales to zero when idle and allows one configured instance. It excludes Cloud SQL, MongoDB credentials, static egress, reserved IPs and custom DNS. The MongoDB secret container can remain empty. Cross-provider traffic may incur charges. This check covers the app and PostgreSQL only. Keep shared development on the intranet and record full recovery evidence separately.
 
 ## GCP recovery target
 
