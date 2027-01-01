@@ -5,6 +5,7 @@ provider "registry.terraform.io/mongodb/mongodbatlas" {
   version     = "2.23.0"
   constraints = "2.23.0"
   hashes = [
+    "h1:OmJfor7yx4qyRTR3aCqvUvB+7rve4G6WlEeRUuDRrLc=",
     "h1:f9IYp1Cy2l5ntaE3Kzf/RJwiWeSUrlITvYTIkbpSkrI=",
     "zh:07f51b0d0bbe46dafb44ffa3e6d04abb7d6705b3e8fd784cb8669f8712547e1b",
     "zh:12805e142c9e78a32f1d0d7bd919514382e145c4a6523829763cbe30164eccf4",

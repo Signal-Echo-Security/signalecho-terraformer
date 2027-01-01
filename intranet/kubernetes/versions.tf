@@ -8,10 +8,13 @@ terraform {
     }
   }
 
-  backend "s3" {
-    key          = "intranet/kubernetes/terraform.tfstate"
-    encrypt      = true
-    use_lockfile = true
+  cloud {
+    hostname     = "app.terraform.io"
+    organization = "ioterax"
+
+    workspaces {
+      name = "signalecho-intranet-kubernetes"
+    }
   }
 }
 
