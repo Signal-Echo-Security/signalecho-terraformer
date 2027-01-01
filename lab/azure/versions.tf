@@ -6,7 +6,8 @@ terraform {
     organization = "ioterax"
 
     workspaces {
-      name = "signalecho-lab-azure"
+      project = "signal-echo"
+      name    = "signalecho-lab-azure"
     }
   }
 

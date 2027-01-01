@@ -12,7 +12,7 @@ The [recovery runbook](./lab/RECOVERY.md) covers temporary operation in Azure at
 
 ## Terraform workspaces
 
-Each root selects one workspace by name in the `ioterax` organization on `app.terraform.io`, following the [hub decision](https://github.com/Signal-Echo-Security/hub-signalecho/issues/25). This table describes the intended bindings. Provisioning and verification are separate operator steps.
+All six workspaces belong to the existing `signal-echo` project in the `ioterax` organization on `app.terraform.io`. Each root selects that project and one workspace by name, following the [hub decision](https://github.com/Signal-Echo-Security/hub-signalecho/issues/25).
 
 | Root | HCP Terraform workspace | Scope |
 | --- | --- | --- |
@@ -23,11 +23,13 @@ Each root selects one workspace by name in the `ioterax` organization on `app.te
 | [lab/mongodb](./lab/mongodb) | `signalecho-lab-mongodb` | Atlas lab projects |
 | [lab/cloudflare](./lab/cloudflare) | `signalecho-lab-cloudflare` | Exercise DNS records |
 
+Use local execution from an approved private runner for the intranet and remote execution for the five lab workspaces. The working directory for each workspace matches the root in the table. Keep automatic applies and organization-wide state sharing disabled.
+
 Signal Echo Security owns the cloud accounts and workload identities. Scope state access, variables and run permissions independently for each workspace. Check inherited variable sets and state sharing before the first run. Keep the production site outside these six workspaces.
 
 ### Before connecting a root
 
-1. Verify the approved workspace name, project, execution mode and Terraform version with the administrator. Check for existing state and resource ownership before running an authenticated `terraform init`. Stop if the target is missing, unexpected or already contains unrelated resources.
+1. In HCP Terraform, verify that the workspace belongs to `ioterax` → `signal-echo`. Check the working directory, execution mode, Terraform version, existing state and resource ownership before running an authenticated `terraform init`. Stop if the target is missing, unexpected or already contains unrelated resources. Resolve any membership mismatch in HCP Terraform before proceeding. Changing a selector does not move existing state.
 2. For a new environment with no prior state or existing resources, use a clean checkout of the reviewed revision. From the selected root, run `terraform init -lockfile=readonly` and confirm `terraform workspace show` matches the table. Use the root as the working directory. Review the plan before any apply.
 3. If an earlier deployment exists, pause writes and inventory the original state first. Earlier revisions used S3 keys `<root>/terraform.tfstate` except for the GCS prefix `lab/gcp`. Retain an encrypted, versioned backup. Review a [state migration](https://developer.hashicorp.com/terraform/cloud-docs/migrate) separately for each root, including rollback. Verify resource addresses and IDs and reconcile drift before resuming applies. Never accept unexpected creates or replacements to compensate for an empty workspace.
 
