@@ -7,7 +7,7 @@ terraform {
 
     workspaces {
       project = "signal-echo"
-      name    = "signalecho-lab-cloudflare"
+      name    = "se-lab-cloudflare"
     }
   }
 

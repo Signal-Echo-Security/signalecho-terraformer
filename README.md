@@ -12,16 +12,16 @@ The [recovery runbook](./lab/RECOVERY.md) covers temporary operation in Azure at
 
 ## Terraform workspaces
 
-All six workspaces belong to the existing `signal-echo` project in the `ioterax` organization on `app.terraform.io`. Each root selects that project and one workspace by name, following the [hub decision](https://github.com/Signal-Echo-Security/hub-signalecho/issues/25).
+All six workspaces belong to the existing `signal-echo` project in the `ioterax` organization on `app.terraform.io`. Each root selects that project and one workspace named `se-<environment>-<component>`, following the [hub decision](https://github.com/Signal-Echo-Security/hub-signalecho/issues/25).
 
 | Root | HCP Terraform workspace | Scope |
 | --- | --- | --- |
-| [intranet/kubernetes](./intranet/kubernetes) | `signalecho-intranet-kubernetes` | Private development workload |
-| [lab/digitalocean](./lab/digitalocean) | `signalecho-lab-digitalocean` | Single-worker origin |
-| [lab/azure](./lab/azure) | `signalecho-lab-azure` | Standby compute |
-| [lab/gcp](./lab/gcp) | `signalecho-lab-gcp` | Alternate recovery target |
-| [lab/mongodb](./lab/mongodb) | `signalecho-lab-mongodb` | Atlas lab projects |
-| [lab/cloudflare](./lab/cloudflare) | `signalecho-lab-cloudflare` | Exercise DNS records |
+| [intranet/kubernetes](./intranet/kubernetes) | `se-intranet-kubernetes` | Private development workload |
+| [lab/digitalocean](./lab/digitalocean) | `se-lab-digitalocean` | Single-worker origin |
+| [lab/azure](./lab/azure) | `se-lab-azure` | Standby compute |
+| [lab/gcp](./lab/gcp) | `se-lab-gcp` | Alternate recovery target |
+| [lab/mongodb](./lab/mongodb) | `se-lab-mongodb` | Atlas lab projects |
+| [lab/cloudflare](./lab/cloudflare) | `se-lab-cloudflare` | Exercise DNS records |
 
 Use local execution from an approved private runner for the intranet and remote execution for the five lab workspaces. The working directory for each workspace matches the root in the table. Keep automatic applies and organization-wide state sharing disabled.
 

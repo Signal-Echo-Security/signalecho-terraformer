@@ -14,7 +14,7 @@ terraform {
 
     workspaces {
       project = "signal-echo"
-      name    = "signalecho-intranet-kubernetes"
+      name    = "se-intranet-kubernetes"
     }
   }
 }
