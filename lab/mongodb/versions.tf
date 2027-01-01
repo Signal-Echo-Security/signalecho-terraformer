@@ -7,7 +7,7 @@ terraform {
 
     workspaces {
       project = "signal-echo"
-      name    = "signalecho-lab-mongodb"
+      name    = "se-lab-mongodb"
     }
   }
 
