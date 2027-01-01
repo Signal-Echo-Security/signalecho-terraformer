@@ -13,7 +13,8 @@ terraform {
     organization = "ioterax"
 
     workspaces {
-      name = "signalecho-intranet-kubernetes"
+      project = "signal-echo"
+      name    = "signalecho-intranet-kubernetes"
     }
   }
 }
