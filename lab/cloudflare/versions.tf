@@ -1,10 +1,13 @@
 terraform {
   required_version = "~> 1.15.8"
 
-  backend "s3" {
-    key          = "lab/cloudflare/terraform.tfstate"
-    encrypt      = true
-    use_lockfile = true
+  cloud {
+    hostname     = "app.terraform.io"
+    organization = "ioterax"
+
+    workspaces {
+      name = "signalecho-lab-cloudflare"
+    }
   }
 
   required_providers {

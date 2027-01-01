@@ -5,7 +5,9 @@ provider "registry.terraform.io/digitalocean/digitalocean" {
   version     = "2.111.0"
   constraints = "2.111.0"
   hashes = [
+    "h1:9WovnimBqNHIqhCY3OPPLJuy2rOnt6phkWvCOxo4AnM=",
     "h1:TLCg7JWAtvU9/7JB0EnilalJfJ6rHPDu03umCD9GebE=",
+    "h1:rKRqj+i7ND6J45wW4vXk7o7c8kMK6lz5o2pGSNyHxs4=",
     "zh:01a166e4120abe05c9e44cd2dc32d4046a72192220a3676b1952341f97d9cdbe",
     "zh:0b7b523bdb1fce4c5a8dba59359b15e36f1084922beccfdcfb32071540f30051",
     "zh:0d00f15f45671689a9f6125d06868beeea4f37762c403d8f3f4a1e6124379b02",

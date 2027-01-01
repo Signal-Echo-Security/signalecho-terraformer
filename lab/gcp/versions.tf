@@ -1,8 +1,13 @@
 terraform {
   required_version = "~> 1.15.8"
 
-  backend "gcs" {
-    prefix = "lab/gcp"
+  cloud {
+    hostname     = "app.terraform.io"
+    organization = "ioterax"
+
+    workspaces {
+      name = "signalecho-lab-gcp"
+    }
   }
 
   required_providers {

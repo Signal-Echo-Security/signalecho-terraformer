@@ -8,7 +8,37 @@ The [intranet Kubernetes deployment](./intranet/kubernetes/README.md) runs the s
 
 The [synthetic lab](./lab/README.md) defines independent Terraform roots for single-node DigitalOcean Kubernetes, Azure Container Apps, GCP Cloud Run and Cloud SQL, MongoDB Atlas Free and Cloudflare authoritative DNS. MongoDB hosts the rebuildable public projection. Signal Echo Docker Hub images are public and deployed by digest.
 
-The [recovery runbook](./lab/RECOVERY.md) covers temporary operation in Azure at `lab.signalecho.io` and full DigitalOcean rebuild at `recovery.signalecho.io`. It includes PostgreSQL restoration, Cloudflare record recovery and the evidence for Storm Harbor. The cloud accounts, encrypted state bucket, application deployments and live exercises still need to be established.
+The [recovery runbook](./lab/RECOVERY.md) covers temporary operation in Azure at `lab.signalecho.io` and full DigitalOcean rebuild at `recovery.signalecho.io`. It includes PostgreSQL restoration, Cloudflare record recovery and the evidence for Storm Harbor.
+
+## Terraform workspaces
+
+Each root selects one workspace by name in the `ioterax` organization on `app.terraform.io`, following the [hub decision](https://github.com/Signal-Echo-Security/hub-signalecho/issues/25). This table describes the intended bindings. Provisioning and verification are separate operator steps.
+
+| Root | HCP Terraform workspace | Scope |
+| --- | --- | --- |
+| [intranet/kubernetes](./intranet/kubernetes) | `signalecho-intranet-kubernetes` | Private development workload |
+| [lab/digitalocean](./lab/digitalocean) | `signalecho-lab-digitalocean` | Single-worker origin |
+| [lab/azure](./lab/azure) | `signalecho-lab-azure` | Standby compute |
+| [lab/gcp](./lab/gcp) | `signalecho-lab-gcp` | Alternate recovery target |
+| [lab/mongodb](./lab/mongodb) | `signalecho-lab-mongodb` | Atlas lab projects |
+| [lab/cloudflare](./lab/cloudflare) | `signalecho-lab-cloudflare` | Exercise DNS records |
+
+Signal Echo Security owns the cloud accounts and workload identities. Scope state access, variables and run permissions independently for each workspace. Check inherited variable sets and state sharing before the first run. Keep the production site outside these six workspaces.
+
+### Before connecting a root
+
+1. Verify the approved workspace name, project, execution mode and Terraform version with the administrator. Check for existing state and resource ownership before running an authenticated `terraform init`. Stop if the target is missing, unexpected or already contains unrelated resources.
+2. For a new environment with no prior state or existing resources, use a clean checkout of the reviewed revision. From the selected root, run `terraform init -lockfile=readonly` and confirm `terraform workspace show` matches the table. Use the root as the working directory. Review the plan before any apply.
+3. If an earlier deployment exists, pause writes and inventory the original state first. Earlier revisions used S3 keys `<root>/terraform.tfstate` except for the GCS prefix `lab/gcp`. Retain an encrypted, versioned backup. Review a [state migration](https://developer.hashicorp.com/terraform/cloud-docs/migrate) separately for each root, including rollback. Verify resource addresses and IDs and reconcile drift before resuming applies. Never accept unexpected creates or replacements to compensate for an empty workspace.
+
+See [HCP Terraform workspace selection](https://developer.hashicorp.com/terraform/language/terraform#workspaces) and [execution settings](https://developer.hashicorp.com/terraform/cloud-docs/workspaces/settings). For credential-free checks in a fresh checkout, use these commands from each root. The tests use mock providers.
+
+```sh
+terraform fmt -check -recursive
+terraform init -backend=false -input=false -lockfile=readonly
+terraform validate
+terraform test
+```
 
 ## Change workflow
 
