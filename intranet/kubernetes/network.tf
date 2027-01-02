@@ -3,7 +3,10 @@ locals {
   mongodb  = { app = "mongodb", port = 27017 }
 
   workloads = {
-    web       = { labels = local.web_labels, databases = [local.postgres, local.mongodb] }
+    web = {
+      labels    = local.web_labels
+      databases = var.enable_mongodb_projection ? [local.postgres, local.mongodb] : [local.postgres]
+    }
     migration = { labels = local.migration_labels, databases = [local.postgres] }
   }
 }

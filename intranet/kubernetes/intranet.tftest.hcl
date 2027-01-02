@@ -36,18 +36,15 @@ run "closed_to_clients_by_default" {
 
   assert {
     condition = alltrue([
-      for workload, policy in kubernetes_network_policy_v1.workloads : toset([
+      for policy in kubernetes_network_policy_v1.workloads : toset([
         for rule in policy.spec[0].egress : join("/", [
           one(rule.to).namespace_selector[0].match_labels["kubernetes.io/metadata.name"],
           one([for key, value in one(rule.to).pod_selector[0].match_labels : "${key}=${value}"]),
           join(",", sort([for port in rule.ports : "${port.protocol}:${port.port}"]))
         ])
-        ]) == toset(concat(
-        ["kube-system/k8s-app=kube-dns/TCP:53,UDP:53", "ix-infra/app=postgresdb/TCP:5432"],
-        workload == "web" ? ["ix-infra/app=mongodb/TCP:27017"] : []
-      ))
+      ]) == toset(["kube-system/k8s-app=kube-dns/TCP:53,UDP:53", "ix-infra/app=postgresdb/TCP:5432"])
     ])
-    error_message = "Both workloads need CoreDNS and ix-infra PostgreSQL. Only the application may also reach ix-infra MongoDB."
+    error_message = "The default plan must limit both workloads to CoreDNS and PostgreSQL."
   }
 
   assert {
@@ -65,14 +62,6 @@ run "closed_to_clients_by_default" {
       kubernetes_deployment_v1.web.spec[0].template[0].spec[0].container[0].readiness_probe[0].http_get[0].path == "/readyz"
     )
     error_message = "Keep startup separate from database readiness."
-  }
-
-  assert {
-    condition = one([
-      for setting in kubernetes_deployment_v1.web.spec[0].template[0].spec[0].container[0].env : setting.value
-      if setting.name == "SIGNAL_ECHO_ALERTS_MONGODB_DATABASE"
-    ]) == "signalecho_dev"
-    error_message = "The intranet workload must use its own MongoDB logical database."
   }
 }
 
@@ -112,7 +101,7 @@ run "isolate_database_credentials" {
   assert {
     condition = {
       for env in one(kubernetes_job_v1.migrate.spec[0].template[0].spec[0].container).env :
-      env.name => [env.value_from[0].secret_key_ref[0].name, env.value_from[0].secret_key_ref[0].key]
+      env.name => try([env.value_from[0].secret_key_ref[0].name, env.value_from[0].secret_key_ref[0].key], [env.value])
       } == {
       SIGNAL_ECHO_MIGRATION_DATABASE_URL = ["signal-echo-migration", "postgres-url"]
     }
@@ -122,13 +111,65 @@ run "isolate_database_credentials" {
   assert {
     condition = {
       for env in one(kubernetes_deployment_v1.web.spec[0].template[0].spec[0].container).env :
-      env.name => [env.value_from[0].secret_key_ref[0].name, env.value_from[0].secret_key_ref[0].key]
-      if length(env.value_from) > 0
+      env.name => try([env.value_from[0].secret_key_ref[0].name, env.value_from[0].secret_key_ref[0].key], [env.value])
       } == {
       SIGNAL_ECHO_COMMUNITY_DATABASE_URL = ["signal-echo-runtime", "postgres-url"]
-      SIGNAL_ECHO_ALERTS_MONGODB_URI     = ["signal-echo-runtime", "mongodb-uri"]
     }
-    error_message = "The API must use the runtime credentials for the existing databases."
+    error_message = "The default API must use only the PostgreSQL runtime secret."
+  }
+
+  assert {
+    condition = (
+      length(one(kubernetes_job_v1.migrate.spec[0].template[0].spec[0].container).env_from) == 0 &&
+      length(one(kubernetes_deployment_v1.web.spec[0].template[0].spec[0].container).env_from) == 0
+    )
+    error_message = "Select individual secret keys even if the runtime secret contains an older MongoDB URI."
+  }
+}
+
+run "enable_only_the_web_projection" {
+  command = plan
+
+  variables {
+    enable_mongodb_projection = true
+  }
+
+  assert {
+    condition = {
+      for env in one(kubernetes_deployment_v1.web.spec[0].template[0].spec[0].container).env :
+      env.name => try([env.value_from[0].secret_key_ref[0].name, env.value_from[0].secret_key_ref[0].key], [env.value])
+      } == {
+      SIGNAL_ECHO_COMMUNITY_DATABASE_URL  = ["signal-echo-runtime", "postgres-url"]
+      SIGNAL_ECHO_ALERTS_MONGODB_URI      = ["signal-echo-runtime", "mongodb-uri"]
+      SIGNAL_ECHO_ALERTS_MONGODB_DATABASE = ["signalecho_dev"]
+    }
+    error_message = "The projection requires its runtime key and the dedicated development database."
+  }
+
+  assert {
+    condition = {
+      for env in one(kubernetes_job_v1.migrate.spec[0].template[0].spec[0].container).env :
+      env.name => try([env.value_from[0].secret_key_ref[0].name, env.value_from[0].secret_key_ref[0].key], [env.value])
+      } == {
+      SIGNAL_ECHO_MIGRATION_DATABASE_URL = ["signal-echo-migration", "postgres-url"]
+    }
+    error_message = "Enabling the projection must preserve the PostgreSQL-only migration."
+  }
+
+  assert {
+    condition = alltrue([
+      for workload, policy in kubernetes_network_policy_v1.workloads : toset([
+        for rule in policy.spec[0].egress : join("/", [
+          one(rule.to).namespace_selector[0].match_labels["kubernetes.io/metadata.name"],
+          one([for key, value in one(rule.to).pod_selector[0].match_labels : "${key}=${value}"]),
+          join(",", sort([for port in rule.ports : "${port.protocol}:${port.port}"]))
+        ])
+        ]) == toset(concat(
+        ["kube-system/k8s-app=kube-dns/TCP:53,UDP:53", "ix-infra/app=postgresdb/TCP:5432"],
+        workload == "web" ? ["ix-infra/app=mongodb/TCP:27017"] : []
+      )) && length(policy.spec[0].ingress) == 0
+    ])
+    error_message = "Only the web workload may gain MongoDB egress. Ingress must remain closed."
   }
 }
 

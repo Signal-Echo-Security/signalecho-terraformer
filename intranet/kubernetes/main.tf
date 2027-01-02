@@ -157,19 +157,27 @@ resource "kubernetes_deployment_v1" "web" {
             }
           }
 
-          env {
-            name = "SIGNAL_ECHO_ALERTS_MONGODB_URI"
-            value_from {
-              secret_key_ref {
-                name = "signal-echo-runtime"
-                key  = "mongodb-uri"
+          dynamic "env" {
+            for_each = var.enable_mongodb_projection ? ["mongodb-uri"] : []
+
+            content {
+              name = "SIGNAL_ECHO_ALERTS_MONGODB_URI"
+              value_from {
+                secret_key_ref {
+                  name = "signal-echo-runtime"
+                  key  = env.value
+                }
               }
             }
           }
 
-          env {
-            name  = "SIGNAL_ECHO_ALERTS_MONGODB_DATABASE"
-            value = "signalecho_dev"
+          dynamic "env" {
+            for_each = var.enable_mongodb_projection ? ["signalecho_dev"] : []
+
+            content {
+              name  = "SIGNAL_ECHO_ALERTS_MONGODB_DATABASE"
+              value = env.value
+            }
           }
 
           startup_probe {
