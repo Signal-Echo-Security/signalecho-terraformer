@@ -31,15 +31,32 @@ Use TLS and a separate database identity for each target. Allowlist verified app
 
 For any existing resources from the previous lab design, review their state first. The Azure root removes Cosmos DB resources from management with `destroy = false`. Any retirement requires a separate reviewed plan. If legacy DynamoDB state exists at `lab/aws/terraform.tfstate`, inspect it with the previous Terraform revision. Keep it separate from the Atlas workspace.
 
+## GCP activation
+
+The `se-lab-gcp` workspace selects `lab/gcp`. Register the dedicated project separately. This root does not create projects or link billing accounts. In a fresh workspace, leaving `enable_lab` unset or false plans zero resources, even with a valid `project_id`. Check the execution identity and [inherited variables](https://developer.hashicorp.com/terraform/cloud-docs/workspaces/variables#precedence) before connecting credentials or starting a remote run. Use the mock tests until access and costs have been reviewed.
+
+| Stage | Inputs | Expected plan in a fresh workspace |
+| --- | --- | --- |
+| Inactive | No inputs, or only `project_id` | No managed resources |
+| Private bootstrap | Dedicated `project_id`, `enable_lab = true`, `use_external_postgres = true` | Three APIs, one runtime account, one PostgreSQL secret container, one accessor grant and a Terraform validation resource |
+| Private runtime | Private bootstrap inputs plus the reviewed image, namespace and secret version | Private bootstrap resources and one authenticated Cloud Run service |
+| Full recovery | Dedicated `project_id`, `enable_lab = true`, `use_external_postgres = false` | Prepare both secret containers and access. Select the [recovery target](./RECOVERY.md#alternate-full-recovery-on-gcp) and review any additional services separately. |
+
+### Upgrading an existing workspace
+
+Keep the existing project and workload inputs. Set `enable_lab = true` **before the first plan** on this revision for a deployed lab. Review the [address moves](https://developer.hashicorp.com/terraform/language/modules/develop/refactoring) from `terraform_data.target` and `google_service_account.runtime` to their corresponding `[0]` instances. Reject unexpected replacements. If an earlier private check created a MongoDB secret container, stop and review how to retain or retire that container before upgrading. Its removal is protected even when the container is empty.
+
+Keep the flag enabled throughout the deployment. Setting it to false requests removal. Terraform's [deletion protection](https://developer.hashicorp.com/terraform/language/meta-arguments/lifecycle#prevent_destroy) on the runtime account and secret containers blocks that plan. To cancel an unapplied change, discard the plan and restore the previous inputs. After an apply, review the current state and a separate rollback or retirement plan before changing the inputs or revision.
+
 ## Private GCP check
 
-The `se-lab-gcp` workspace selects `lab/gcp`. The GCP project must have its own project ID, service accounts, IAM grants and secret versions. Verify ownership and billing before using it. Terraform accepts an existing project ID and does not create the project or link billing.
+Follow [GCP activation](#gcp-activation). Verify the target project's ownership, billing status, dedicated execution identity and permissions before requesting the private check.
 
 1. Check remaining [Cloud Run allowances](https://cloud.google.com/run/pricing) across the billing account, [Secret Manager usage](https://cloud.google.com/secret-manager/pricing) and network transfer costs. A separate project does not create a new free allowance. Use mock plans while eligibility or spend is unresolved.
-2. Select `use_external_postgres = true` and leave `recovery_image` unset for the first reviewed plan. Prepare a dedicated TLS-enabled PostgreSQL database for synthetic fixtures, such as an eligible [Neon Free](https://neon.com/pricing) project. Use a separate migration role. Supply the runtime connection URL through the `signalecho-gcp-postgresql-url` secret in Secret Manager after bootstrap. Require certificate and hostname verification. Keep the URL out of Terraform variables, plans and logs.
+2. Set `project_id`, `enable_lab = true` and `use_external_postgres = true` and leave `recovery_image` unset for the first reviewed bootstrap plan. Prepare a dedicated TLS-enabled PostgreSQL database for synthetic fixtures, such as an eligible [Neon Free](https://neon.com/pricing) project. Use a separate migration role. Supply the runtime connection URL through the `signalecho-gcp-postgresql-url` secret in Secret Manager after bootstrap. Require certificate and hostname verification. Keep the URL out of Terraform variables, plans and logs.
 3. Set `postgres_secret_version` to the approved numeric version, `docker_hub_namespace` to `ferreiraad` and `recovery_image` to the verified digest reference. Review the plan and inherited invocation permissions before any apply. Confirm that anonymous access is denied. Use an authorized caller to check readiness and the synthetic submission flow over the managed URL.
 
-The check keeps Cloud Run authenticated, scales to zero when idle and allows one configured instance. It excludes Cloud SQL, MongoDB credentials, static egress, reserved IPs and custom DNS. The MongoDB secret container can remain empty. Cross-provider traffic may incur charges. This check covers the app and PostgreSQL only. Keep shared development on the intranet and record full recovery evidence separately.
+The check keeps Cloud Run authenticated, scales to zero when idle and allows one configured instance. It excludes Cloud SQL, the MongoDB secret container and its grants, static egress, reserved IPs and custom DNS. Cross-provider traffic may incur charges. This check covers the app and PostgreSQL only. Keep shared development on the intranet and record full recovery evidence separately.
 
 ## GCP recovery target
 

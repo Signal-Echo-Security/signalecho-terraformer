@@ -1,9 +1,31 @@
+variable "enable_lab" {
+  type        = bool
+  default     = false
+  nullable    = false
+  description = "Prepare GCP workload resources only after reviewing the project, execution identity and costs. Keep enabled after bootstrap."
+
+  validation {
+    condition = var.enable_lab ? var.project_id != null : (
+      !var.use_external_postgres &&
+      !var.provision_cloud_sql &&
+      var.existing_cloud_sql_connection_name == null &&
+      !var.provision_atlas_egress &&
+      var.mongodb_uri_secret_version == null &&
+      var.recovery_image == null &&
+      !var.public_lab &&
+      !var.enable_lab_domain
+    )
+    error_message = "Set enable_lab and a dedicated project_id before requesting workload resources. Leave workload options unset when the lab is inactive."
+  }
+}
+
 variable "project_id" {
   type        = string
+  default     = null
   description = "New project reserved for Signal Echo under the iot.EraX Google Cloud account."
 
   validation {
-    condition     = can(regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]$", var.project_id))
+    condition     = var.project_id == null || can(regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]$", var.project_id))
     error_message = "Supply the dedicated GCP project ID."
   }
 }
@@ -46,6 +68,7 @@ variable "use_external_postgres" {
 variable "provision_cloud_sql" {
   type        = bool
   default     = false
+  nullable    = false
   description = "Explicitly create a regular, billable Cloud SQL lab instance."
 }
 
@@ -90,17 +113,20 @@ variable "mongodb_uri_secret_version" {
 variable "provision_atlas_egress" {
   type        = bool
   default     = false
+  nullable    = false
   description = "Explicitly create a VPC, Cloud NAT and a static outbound IPv4 address for restricted Atlas access."
 }
 
 variable "public_lab" {
   type        = bool
   default     = false
+  nullable    = false
   description = "Allow anonymous requests to the synthetic lab after verification."
 }
 
 variable "enable_lab_domain" {
   type        = bool
   default     = false
+  nullable    = false
   description = "Map lab-gcp.signalecho.io to the public GCP lab service."
 }

@@ -1,5 +1,5 @@
 resource "google_compute_network" "atlas_egress" {
-  count = var.provision_atlas_egress ? 1 : 0
+  count = local.provision_atlas_egress ? 1 : 0
 
   name                    = "signal-echo-gcp-lab"
   auto_create_subnetworks = false
@@ -8,7 +8,7 @@ resource "google_compute_network" "atlas_egress" {
 }
 
 resource "google_compute_subnetwork" "atlas_egress" {
-  count = var.provision_atlas_egress ? 1 : 0
+  count = local.provision_atlas_egress ? 1 : 0
 
   name                     = "signal-echo-cloud-run"
   region                   = var.region
@@ -18,7 +18,7 @@ resource "google_compute_subnetwork" "atlas_egress" {
 }
 
 resource "google_compute_address" "atlas_egress" {
-  count = var.provision_atlas_egress ? 1 : 0
+  count = local.provision_atlas_egress ? 1 : 0
 
   name   = "signal-echo-atlas-egress"
   region = var.region
@@ -27,7 +27,7 @@ resource "google_compute_address" "atlas_egress" {
 }
 
 resource "google_compute_router" "atlas_egress" {
-  count = var.provision_atlas_egress ? 1 : 0
+  count = local.provision_atlas_egress ? 1 : 0
 
   name    = "signal-echo-atlas-egress"
   region  = var.region
@@ -35,7 +35,7 @@ resource "google_compute_router" "atlas_egress" {
 }
 
 resource "google_compute_router_nat" "atlas_egress" {
-  count = var.provision_atlas_egress ? 1 : 0
+  count = local.provision_atlas_egress ? 1 : 0
 
   name                               = "signal-echo-atlas-egress"
   router                             = google_compute_router.atlas_egress[0].name
