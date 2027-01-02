@@ -26,6 +26,13 @@ variable "image" {
   }
 }
 
+variable "enable_mongodb_projection" {
+  description = "Give the intranet app access to the existing MongoDB alert projection after its private data path is approved."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
 variable "intranet_gateway" {
   description = "Namespace and pod labels of the approved private gateway. Null keeps the workload closed to inbound traffic."
   type = object({

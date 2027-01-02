@@ -4,7 +4,7 @@ Terraform infrastructure and cloud environment configuration for Signal Echo. Th
 
 ## Infrastructure scope
 
-The [intranet Kubernetes deployment](./intranet/kubernetes/README.md) runs the shared development workload for synthetic business tests. It uses the existing `ix-infra` database services.
+The [intranet Kubernetes deployment](./intranet/kubernetes/README.md) runs the shared development workload for synthetic business tests. It uses the existing PostgreSQL service in `ix-infra`. Enable the MongoDB projection separately after the private data path is approved.
 
 The [synthetic lab](./lab/README.md) defines independent Terraform roots for single-node DigitalOcean Kubernetes, Azure Container Apps, GCP Cloud Run and Cloud SQL, MongoDB Atlas Free and Cloudflare authoritative DNS. MongoDB hosts the rebuildable public projection. Signal Echo Docker Hub images are public and deployed by digest.
 
