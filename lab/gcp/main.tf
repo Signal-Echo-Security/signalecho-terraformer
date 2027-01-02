@@ -4,26 +4,42 @@ provider "google" {
 }
 
 locals {
-  use_cloud_sql  = var.provision_cloud_sql || var.existing_cloud_sql_connection_name != null
-  deploy_runtime = var.recovery_image != null && (local.use_cloud_sql || var.use_external_postgres)
-  map_lab_domain = var.enable_lab_domain && var.public_lab && local.deploy_runtime && var.region == "europe-west1"
-  connection_name = var.provision_cloud_sql ? (
+  provision_cloud_sql    = var.enable_lab && var.provision_cloud_sql
+  provision_atlas_egress = var.enable_lab && var.provision_atlas_egress
+  use_cloud_sql          = local.provision_cloud_sql || (var.enable_lab && var.existing_cloud_sql_connection_name != null)
+  deploy_runtime         = var.enable_lab && var.recovery_image != null && (local.use_cloud_sql || var.use_external_postgres)
+  map_lab_domain         = var.enable_lab_domain && var.public_lab && local.deploy_runtime && var.region == "europe-west1"
+  connection_name = local.provision_cloud_sql ? (
     google_sql_database_instance.lab[0].connection_name
   ) : var.existing_cloud_sql_connection_name
 
-  services = setunion(
+  services = var.enable_lab ? setunion(
     toset(["iam.googleapis.com", "run.googleapis.com", "secretmanager.googleapis.com"]),
     local.use_cloud_sql ? toset(["sqladmin.googleapis.com"]) : toset([]),
-    var.provision_atlas_egress ? toset(["compute.googleapis.com"]) : toset([])
-  )
+    local.provision_atlas_egress ? toset(["compute.googleapis.com"]) : toset([])
+  ) : toset([])
 
   secrets = {
-    postgres = "signalecho-gcp-postgresql-url"
-    mongodb  = "signalecho-gcp-mongodb-uri"
+    for key, id in {
+      postgres = "signalecho-gcp-postgresql-url"
+      mongodb  = "signalecho-gcp-mongodb-uri"
+    } : key => id if var.enable_lab && (key == "postgres" || !var.use_external_postgres)
   }
 }
 
+moved {
+  from = terraform_data.target
+  to   = terraform_data.target[0]
+}
+
+moved {
+  from = google_service_account.runtime
+  to   = google_service_account.runtime[0]
+}
+
 resource "terraform_data" "target" {
+  count = var.enable_lab ? 1 : 0
+
   lifecycle {
     precondition {
       condition     = !var.provision_cloud_sql || var.existing_cloud_sql_connection_name == null
@@ -71,8 +87,14 @@ resource "google_project_service" "lab" {
 }
 
 resource "google_service_account" "runtime" {
+  count = var.enable_lab ? 1 : 0
+
   account_id   = "signalecho-gcp-lab"
   display_name = "Signal Echo GCP lab runtime"
+
+  lifecycle {
+    prevent_destroy = true
+  }
 
   depends_on = [google_project_service.lab]
 }
@@ -81,6 +103,10 @@ resource "google_secret_manager_secret" "runtime" {
   for_each = local.secrets
 
   secret_id = each.value
+
+  lifecycle {
+    prevent_destroy = true
+  }
 
   replication {
     user_managed {
@@ -94,18 +120,15 @@ resource "google_secret_manager_secret" "runtime" {
 }
 
 resource "google_secret_manager_secret_iam_member" "runtime" {
-  for_each = {
-    for key, secret in google_secret_manager_secret.runtime : key => secret
-    if key == "postgres" || !var.use_external_postgres
-  }
+  for_each = google_secret_manager_secret.runtime
 
   secret_id = each.value.id
   role      = "roles/secretmanager.secretAccessor"
-  member    = "serviceAccount:${google_service_account.runtime.email}"
+  member    = "serviceAccount:${google_service_account.runtime[0].email}"
 }
 
 resource "google_sql_database_instance" "lab" {
-  count = var.provision_cloud_sql ? 1 : 0
+  count = local.provision_cloud_sql ? 1 : 0
 
   name                = "signal-echo-gcp-lab"
   database_version    = "POSTGRES_17"
@@ -127,7 +150,7 @@ resource "google_sql_database_instance" "lab" {
 }
 
 resource "google_sql_database" "lab" {
-  count = var.provision_cloud_sql ? 1 : 0
+  count = local.provision_cloud_sql ? 1 : 0
 
   instance = google_sql_database_instance.lab[0].name
   name     = "signalecho"
@@ -138,7 +161,7 @@ resource "google_project_iam_member" "cloud_sql_client" {
 
   project = var.project_id
   role    = "roles/cloudsql.client"
-  member  = "serviceAccount:${google_service_account.runtime.email}"
+  member  = "serviceAccount:${google_service_account.runtime[0].email}"
 }
 
 resource "google_cloud_run_v2_service" "lab" {
@@ -150,11 +173,11 @@ resource "google_cloud_run_v2_service" "lab" {
   deletion_protection  = true
 
   template {
-    service_account       = google_service_account.runtime.email
+    service_account       = google_service_account.runtime[0].email
     execution_environment = "EXECUTION_ENVIRONMENT_GEN2"
 
     dynamic "vpc_access" {
-      for_each = var.provision_atlas_egress ? [1] : []
+      for_each = local.provision_atlas_egress ? [1] : []
       content {
         egress = "ALL_TRAFFIC"
         network_interfaces {

@@ -2,6 +2,7 @@ mock_provider "google" {}
 
 variables {
   project_id = "signal-echo-lab-test"
+  enable_lab = true
 }
 
 run "bootstrap_without_compute_or_cloud_sql" {
@@ -9,6 +10,10 @@ run "bootstrap_without_compute_or_cloud_sql" {
 
   assert {
     condition = (
+      length(google_service_account.runtime) == 1 &&
+      length(google_secret_manager_secret.runtime) == 2 &&
+      length(google_secret_manager_secret_iam_member.runtime) == 2 &&
+      length(google_project_service.lab) == 3 &&
       length(google_cloud_run_v2_service.lab) == 0 &&
       length(google_sql_database_instance.lab) == 0 &&
       length(google_compute_router_nat.atlas_egress) == 0 &&
@@ -114,6 +119,7 @@ run "private_check_with_external_postgresql" {
 
   assert {
     condition = (
+      one(keys(google_secret_manager_secret.runtime)) == "postgres" &&
       one(keys(google_secret_manager_secret_iam_member.runtime)) == "postgres" &&
       one(one(google_cloud_run_v2_service.lab[0].template[0].containers).env).name == "SIGNAL_ECHO_COMMUNITY_DATABASE_URL" &&
       one(one(google_cloud_run_v2_service.lab[0].template[0].containers).env).value_source[0].secret_key_ref[0].secret == "signalecho-gcp-postgresql-url" &&
